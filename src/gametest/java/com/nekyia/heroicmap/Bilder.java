@@ -36,6 +36,7 @@ import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 /**
  * Bilder der Minimap zum Ansehen, nicht zum Vergleichen: baut eine Szene in einer flachen
@@ -2119,13 +2120,31 @@ public final class Bilder implements FabricClientGameTest {
     }
 
     /**
-     * Relief auf der Minimap nah: eine Säule, 13 Blöcke hoch, bei 4 px mit Flach, Relief und Relief + Schatten. Relief ist an
-     * ihren Kanten anders als Flach, Relief + Schatten im Schatten südöstlich anders als Relief. Dann mit Relief + Schatten ein
-     * Turm im Chunk nordwestlich: Sein Schatten fällt in den Chunk der Säule, den nur der Ring neu malt. Siehe docs/minimap.md,
-     * „Relief“.
+     * Was „Relief“ an der Säule gegen „Flach“ ändert, Spalten 59 bis 63 in x und z, Norden oben: + heller, - dunkler, . gleich.
+     * Nur die Spalten am Rand der Säule; in den Ecken nach Nordosten und Südwesten hebt es sich auf.
+     */
+    private static final String[] KANTEN = {".....", ".++..", ".+.-.", "..--.", "....."};
+
+    /**
+     * Relief auf der Minimap nah: eine Säule, 13 Blöcke hoch, bei 4 px mit Flach, Relief und Relief + Schatten. Relief hellt
+     * ihre Kanten nach Westen und Norden auf und dunkelt die nach Osten und Süden ab, Relief + Schatten dunkelt dazu die 45
+     * Spalten in ihrem Schatten südöstlich ab. Dann mit Relief + Schatten ein Turm im Chunk nordwestlich: Sein Schatten fällt
+     * in den Chunk der Säule, den nur der Ring neu malt. Verglichen wird je Spalte auf der Karte, siehe docs/entwicklung.md,
+     * „Bilder der Minimap vergleichen“, und docs/minimap.md, „Relief“.
      */
     private static void reliefNah(ClientGameTestContext context, TestServerContext server) {
         server.runCommand("fill 60 -60 60 62 -48 62 stone");
+        // Erst die Chunks im Bild, 2 bis 4 in x und z: Dem ersten Bild fehlte sonst, was noch lädt.
+        server.runCommand("tp @a 61.5 -30 58.5 0 90");
+        context.waitFor(mc -> {
+            for (int c = 0; c < 9; c++) {
+                if (mc.level == null || mc.level.getChunkSource().getChunk(2 + c % 3, 2 + c / 3, ChunkStatus.FULL, false) == null) {
+                    return false;
+                }
+            }
+            return true;
+        }, 600);
+        context.waitTicks(5);
         Relief.Art vorher = context.computeOnClient(mc -> Minimap.INSTANZ.relief());
         context.runOnClient(mc -> {
             Minimap.INSTANZ.setzeScale(4);
@@ -2149,30 +2168,49 @@ public final class Bilder implements FabricClientGameTest {
             server.runCommand("fill 60 -60 60 62 -48 62 air");
             server.runCommand("fill 44 -60 44 45 -41 45 air");
         }
-        // Im Chunk (3, 3), x und z 48 bis 59, westlich der Säule; die Mitte des Bilds ist der Spieler bei (61,5, 58,5).
-        int block = 4 * context.computeOnClient(mc -> mc.getWindow().getGuiScale());
-        int x0 = bilder[2].getWidth() / 2 + Math.round((48 - 61.5f) * block), z0 = bilder[2].getHeight() / 2 + Math.round((48 - 58.5f) * block);
-        int ring = pixelAnders(bilder[2].getSubimage(x0, z0, 12 * block, 10 * block), turm.getSubimage(x0, z0, 12 * block, 10 * block));
-        int kanten = pixelAnders(bilder[0], bilder[1]), schatten = pixelAnders(bilder[1], bilder[2]);
-        LOGGER.info("Relief auf der Minimap nah, Pixel anders: Relief gegen Flach {}, Relief + Schatten gegen Relief {}, Schatten des Turms {}",
-                kanten, schatten, ring);
-        if (kanten < 100 || schatten < 100 || ring < 20) {
-            throw new AssertionError("Relief auf der Minimap nah: Relief gegen Flach " + kanten + " Pixel anders, Relief + Schatten gegen Relief "
-                    + schatten + ", je mindestens 100; Schatten des Turms im Chunk der Säule " + ring + ", mindestens 20");
+        int block = 4 * context.computeOnClient(mc -> mc.getWindow().getGuiScale()), voll = block * block;
+        List<String> kanten = new ArrayList<>();
+        for (int z = 59; z <= 63; z++) {
+            for (int x = 59; x <= 63; x++) {
+                BufferedImage flach = spalten(bilder[0], block, x, z, 1, 1), relief = spalten(bilder[1], block, x, z, 1, 1);
+                char soll = KANTEN[z - 59].charAt(x - 59);
+                int heller = heller(flach, relief), dunkler = heller(relief, flach);
+                if (heller != (soll == '+' ? voll : 0) || dunkler != (soll == '-' ? voll : 0)) {
+                    kanten.add("(" + x + ", " + z + ") soll " + soll + ": " + heller + " heller, " + dunkler + " dunkler");
+                }
+            }
+        }
+        // Die Säule ist 13 hoch: Ihr Schatten reicht 9 Blöcke diagonal nach Südosten, über 45 Spalten am Boden.
+        int schatten = heller(spalten(bilder[2], block, 59, 59, 14, 14), spalten(bilder[1], block, 59, 59, 14, 14));
+        int aufgehellt = heller(spalten(bilder[1], block, 59, 59, 14, 14), spalten(bilder[2], block, 59, 59, 14, 14));
+        // Im Chunk (3, 3), x und z 48 bis 59, westlich der Säule.
+        int ring = heller(spalten(turm, block, 48, 48, 12, 10), spalten(bilder[2], block, 48, 48, 12, 10));
+        LOGGER.info("Relief auf der Minimap nah: Spalten der Säule falsch {}; im Schatten {} Pixel dunkler, {} heller; Schatten des Turms {}",
+                kanten, schatten, aufgehellt, ring);
+        if (!kanten.isEmpty() || schatten != 45 * voll || aufgehellt != 0 || ring < 20) {
+            throw new AssertionError("Relief auf der Minimap nah: Relief gegen Flach an der Säule falsch " + kanten + " (voll " + voll
+                    + "); Relief + Schatten gegen Relief " + schatten + " Pixel dunkler statt " + 45 * voll + ", " + aufgehellt
+                    + " heller statt 0; Schatten des Turms im Chunk der Säule " + ring + ", mindestens 20");
         }
     }
 
-    /** Wie viele Pixel zweier gleich grosser Bilder in einem Kanal um mehr als 2 abweichen. */
-    private static int pixelAnders(BufferedImage a, BufferedImage b) {
+    /** Aus einem Bild von {@link #minimapBei} bei (61,5, 58,5) und 4 px die Spalten ab (x, z), {@code b} breit und {@code h} hoch. */
+    private static BufferedImage spalten(BufferedImage bild, int block, int x, int z, int b, int h) {
+        return bild.getSubimage(bild.getWidth() / 2 + Math.round((x - 61.5f) * block), bild.getHeight() / 2 + Math.round((z - 58.5f) * block),
+                b * block, h * block);
+    }
+
+    /** Wie viele Pixel in {@code b} in einem Kanal um mehr als 2 heller sind als in {@code a}; beide gleich gross. */
+    private static int heller(BufferedImage a, BufferedImage b) {
         int n = 0;
         for (int y = 0; y < a.getHeight(); y++) {
             for (int x = 0; x < a.getWidth(); x++) {
                 int p = a.getRGB(x, y), q = b.getRGB(x, y);
-                boolean gleich = true;
+                boolean heller = false;
                 for (int k = 0; k <= 16; k += 8) {
-                    gleich &= Math.abs((p >> k & 0xFF) - (q >> k & 0xFF)) <= 2;
+                    heller |= (q >> k & 0xFF) - (p >> k & 0xFF) > 2;
                 }
-                n += gleich ? 0 : 1;
+                n += heller ? 1 : 0;
             }
         }
         return n;
