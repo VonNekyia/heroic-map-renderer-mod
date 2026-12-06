@@ -383,7 +383,7 @@ public final class OrtAendern implements FabricClientGameTest {
      * dann zurück. Solange kein Zeitpaket vom Server kommt, zählt der Client die Spielzeit selbst ab 0; das ist kein Rückfall,
      * nichts ruht, und der Ausweis behält seine Spielzeit. Mit dem Zeitpaket und nach dem Warten ohne UID ruht der Download
      * der Oberwelt unter {@code …-bis-<tag>} mit Marke, und die Welt zeigt ihn nicht mehr. Ein Zeiger unter eine andere
-     * Adresse geht mit, denn dort liegt die alte Welt. Siehe docs/download.md, „Ausweis“ und „Reset“.
+     * Adresse geht mit, denn dort liegt die alte Welt. Siehe docs/download.md, „Reset“.
      */
     private static void ruhen(ClientGameTestContext context, TestSingleplayerContext spiel, Path hier) throws IOException {
         Path dort = hier.getParent().getParent().resolve("zweit.example.net").resolve(hier.getFileName().toString());
