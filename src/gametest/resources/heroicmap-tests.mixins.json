@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "com.nekyia.heroicmap.testmixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ZeitpaketMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

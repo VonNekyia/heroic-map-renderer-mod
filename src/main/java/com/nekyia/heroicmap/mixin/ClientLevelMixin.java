@@ -1,5 +1,6 @@
 package com.nekyia.heroicmap.mixin;
 
+import com.nekyia.heroicmap.Ausweise;
 import com.nekyia.heroicmap.Minimap;
 import com.nekyia.heroicmap.Selbst;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -15,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Die Wege, auf denen der Client Blöcke, Bereiche und Licht neu zeichnen lässt, an der Welt statt am
  * Renderer: Mods wie Sodium ersetzen die Methoden von {@code LevelExtractor}, die von
  * {@code ClientLevel} nicht. Doppelt mit {@link LevelExtractorMixin} schadet nicht, ein Chunk ist nur
- * einmal offen. Siehe docs/minimap.md, „Neu zeichnen“.
+ * einmal offen. Siehe docs/minimap.md, „Neu zeichnen“. Dazu die Spielzeit vom Server für den Ausweis.
  */
 @Mixin(ClientLevel.class)
 abstract class ClientLevelMixin {
@@ -39,6 +40,12 @@ abstract class ClientLevelMixin {
     @Inject(method = "setSectionRangeDirty", at = @At("HEAD"))
     private void heroicmap$bereich(int x0, int y0, int z0, int x1, int y1, int z1, CallbackInfo info) {
         heroicmap$abschnitte(x0, z0, x1, z1);
+    }
+
+    /** Erst jetzt ist die Spielzeit die des Servers. Siehe docs/download.md, „Ausweis“. */
+    @Inject(method = "setTimeFromServer", at = @At("HEAD"))
+    private void heroicmap$zeit(long spielzeit, CallbackInfo info) {
+        Ausweise.INSTANZ.zeitVomServer((ClientLevel) (Object) this);
     }
 
     /** Die Spalten der Blöcke von (x0, z0) bis (x1, z1). */
