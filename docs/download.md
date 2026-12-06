@@ -810,9 +810,24 @@ immer.
   "…"}}`, höchstens 64 (`Downloads.uidsAus`). Nur klein mit Bindestrichen,
   sonst übergeht der Mod sie mit einer Zeile im Log. Sie gilt für die
   Sitzung; der Ausweis merkt sie je Welt.
-- **Wann:** beim Betreten einer Dimension und wenn die Antwort auf `show`
-  kommt, denn sie kommt nach dem Betreten; die Spielzeit 10 s nach ihrem
-  ersten Wert vom Server (`Ausweise.pruefeZeit`). Je Besuch einmal.
+- **Wann:** die UID beim Betreten einer Dimension und wenn die Antwort auf
+  `show` kommt, denn sie kommt nach dem Betreten; die Spielzeit frühestens
+  10 s, 200 Ticks, nach ihrem ersten Wert vom Server (`Reset.zeitFaellig`,
+  `Ausweise.pruefeZeit`). Je Besuch einmal.
+  - **Mit Plugin wartet die Spielzeit auf die Antwort:** Hört der Server
+    den Kanal (`Kanal.offen`) und steht die Antwort auf `show` in dieser
+    Sitzung noch aus, fällt der Entscheid nach der Spielzeit erst mit ihr,
+    spätestens nach 60 s, 1200 Ticks. Sonst würde bei einem zähen Join aus
+    einem sicheren Reset ein unsicherer: An einem Testserver kamen
+    Antworten erst etwa 14 s nach dem Betreten beim Client an
+    (06.12.2026).
+  - **Eine Antwort ohne `welten`,** etwa von einem älteren Plugin,
+    entscheidet sofort ohne UID.
+  - **Ohne Kanal** bleibt es bei den 10 s.
+  - **Kommt die UID erst nach dem Entscheid,** urteilt sie in diesem
+    Besuch nicht mehr. Der Ausweis merkt sie, wenn er noch keine kennt.
+    Kennt er eine andere, bleibt die alte stehen, und der nächste Besuch
+    erkennt den sicheren Reset.
 - **Nur unter derselben Adresse** (`Reset.pruefe` mit `netz`): UID und
   Spielzeit vergleicht der Mod nur, wenn der Ausweis vor dem Besuch
   dieselbe eingetippte Adresse nennt; sonst trägt er sie nur ein. Derselbe

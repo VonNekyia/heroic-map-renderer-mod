@@ -46,8 +46,6 @@ public final class Ausweise {
     /** Hat dieser Besuch die Welt schon sicher zurückgesetzt? Dann zählt ihre Spielzeit nicht noch einmal als Rückfall. */
     private boolean zurueckgesetzt;
     private int ticks;
-    /** So lange wartet der Entscheid ohne UID, in Ticks: Die Antwort auf show mit der UID kommt nach dem Betreten. */
-    private static final int OHNE_UID_NACH = 200;
 
     private Ausweise() {
     }
@@ -97,7 +95,14 @@ public final class Ausweise {
      */
     private void pruefeUid(Minecraft mc) {
         String uid = Downloads.uids().get(schluessel);
-        if (uid == null || geprueft) {
+        if (uid == null) {
+            return;
+        }
+        if (geprueft) {
+            // Nach dem Entscheid ohne UID urteilt sie nicht mehr; der Ausweis merkt sie nur, wenn er noch keine kennt.
+            if (ausweis.welten().get(schluessel).uid() == null) {
+                ausweis = ausweis.uid(schluessel, uid);
+            }
             return;
         }
         geprueft = true;
@@ -147,10 +152,10 @@ public final class Ausweise {
     }
 
     /**
-     * Die Spielzeit, gut 10 s nach ihrem ersten Wert: Fällt sie unter derselben eingetippten Adresse weit, ist das eine neue
-     * Runde, mit derselben UID oder ohne UID wieder nahe am Anfang der letzten Generation; dann zählt nur ein Rückfall im
-     * Ausweis. Sonst, ohne UID, ruhen die Bäume der Welt unter einem neuen Namen, und eine neue Karte beginnt. Siehe
-     * docs/download.md, „Runden“.
+     * Die Spielzeit, sobald {@link Reset#zeitFaellig} es sagt: Fällt sie unter derselben eingetippten Adresse weit, ist das
+     * eine neue Runde, mit derselben UID oder ohne UID wieder nahe am Anfang der letzten Generation; dann zählt nur ein
+     * Rückfall im Ausweis. Sonst, ohne UID, ruhen die Bäume der Welt unter einem neuen Namen, und eine neue Karte beginnt.
+     * Siehe docs/download.md, „Runden“.
      */
     private void pruefeZeit(Minecraft mc) {
         zeitGeprueft = true;
@@ -274,7 +279,7 @@ public final class Ausweise {
             return;
         }
         alter = mc.level.getGameTime();
-        if (!zeitGeprueft && ++ticks >= OHNE_UID_NACH) {
+        if (!zeitGeprueft && Reset.zeitFaellig(++ticks, Kanal.offen(), Downloads.showKam())) {
             pruefeZeit(mc);
         }
         if (!geschrieben && schreibe()) {
