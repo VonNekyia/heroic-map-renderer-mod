@@ -28,6 +28,10 @@ final class Reset {
     static final long STUNDE = 72_000;
     /** Und unter diesen Teil der letzten fällt; an echten Servern nachzuschärfen. */
     static final int TEIL = 4;
+    /** So lange wartet der Entscheid nach der Spielzeit mindestens, in Ticks: Die Antwort auf show kommt nach dem Betreten. */
+    static final int OHNE_UID_NACH = 200;
+    /** Und höchstens, wenn der Server den Kanal des Plugins hat und die Antwort auf show aussteht. */
+    static final int OHNE_ANTWORT_NACH = 1200;
     private static final Pattern UID = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
     private static final DateTimeFormatter TAG = DateTimeFormatter.BASIC_ISO_DATE;
     private static final int MAX_NAME = 64;
@@ -57,6 +61,15 @@ final class Reset {
             return Art.GLEICH;
         }
         return uid != null || alt.rueckfaelle() >= 1 && Math.abs(alter - alt.alterErstes()) <= STUNDE ? Art.RUNDE : Art.UNSICHER;
+    }
+
+    /**
+     * Fällt der Entscheid nach der Spielzeit jetzt, {@code ticks} nach ihrem ersten Wert vom Server? Nie vor
+     * {@link #OHNE_UID_NACH}. Hat der Server den Kanal des Plugins ({@code kanal}), wartet er auf die Antwort auf show
+     * ({@code antwort}), denn sie nennt die UID; höchstens bis {@link #OHNE_ANTWORT_NACH}. Siehe docs/download.md, „Reset“.
+     */
+    static boolean zeitFaellig(int ticks, boolean kanal, boolean antwort) {
+        return ticks >= OHNE_UID_NACH && (!kanal || antwort || ticks >= OHNE_ANTWORT_NACH);
     }
 
     /** Fällt die Spielzeit {@code alter} unter ein Viertel der zuletzt gesehenen und um mehr als eine Stunde? */
