@@ -4,6 +4,10 @@ What changed in the Heroic Map mod, one section per version, newest first.
 The release notes on GitHub and Modrinth come from here
 (`.github/notizen.sh`); write them in English.
 
+## 0.2.78
+
+- **A map is no longer set aside as “probably reset” by mistake.** If something on your client blocked the server's time updates, the mod took the client's own tick count for the server's game time, saw it “fall”, let the map rest and downloaded it again. Now it only compares the game time the server really sent.
+
 ## 0.2.77
 
 - **No more glow on the ground around narrow things, on the minimap up close and on your own map.** A palm trunk, a chest, a cactus or a lantern used to put a light mark on the ground to its north-west and a dark one to its south-east. Now only the higher side of a step gets light or dark: narrow things and the ground around them stay as they are, wider things like roofs and treetops get a light edge to the north-west and a dark one to the south-east, and terraces get sharper edges.

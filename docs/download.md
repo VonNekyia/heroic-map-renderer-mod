@@ -20,6 +20,7 @@ code:
   - src/main/java/com/nekyia/heroicmap/Kartenliste.java
   - src/main/java/com/nekyia/heroicmap/Ausweis.java
   - src/main/java/com/nekyia/heroicmap/Ausweise.java
+  - src/main/java/com/nekyia/heroicmap/mixin/ClientLevelMixin.java
   - src/test/java/com/nekyia/heroicmap/AusweisTest.java
   - src/main/java/com/nekyia/heroicmap/Reset.java
   - src/test/java/com/nekyia/heroicmap/ResetTest.java
@@ -763,8 +764,9 @@ damit nichts.
   liegen im selben `welt-<hash>`.
 - **Wann:** Beim Betreten jeder Dimension, nach Ablage, Name und Karte,
   zählt ein Besuch im Speicher (`Ausweise.betreten`). Geschrieben wird
-  beim ersten Wert der Spielzeit und beim Verlassen, also beim Wechsel der
-  Welt oder der Dimension und beim Trennen; über eine Zwischendatei.
+  beim ersten Wert der Spielzeit vom Server und beim Verlassen, also beim
+  Wechsel der Welt oder der Dimension und beim Trennen; über eine
+  Zwischendatei.
 - **Nur in Ordner, die es gibt:** Ein Besuch allein legt keinen an; das
   tun erst eine Karte, Wegpunkte oder die Kartenlage. Bestehende Ordner
   bekommen ihren Ausweis beim nächsten Besuch.
@@ -773,9 +775,28 @@ damit nichts.
   nächsten Besuch (`Ort.ausweisNachUmzug`). Zieht der Ordner mitten im
   Besuch um, etwa zur Karte vom Server oder in eine andere Ablage,
   schreibt der Mod in den neuen (`Ausweise.ordnerGewechselt`).
-- **Spielzeit:** `ClientLevel.getGameTime()`. Ob sie bei jedem Wechsel
-  kommt und in 26.x immer weiterläuft, ist noch zu prüfen; eine Zeile im
-  Log nennt sie beim ersten Wert je Besuch.
+- **Spielzeit:** `ClientLevel.getGameTime()`, aber erst, wenn der Server
+  sie für genau diese Welt gesetzt hat (`Ausweise.zeitVomServer` über
+  `ClientLevelMixin`). Eine Zeile im Log nennt sie beim ersten Wert je
+  Besuch. Belegt am Client-Jar 26.3, das auch den Server enthält:
+  - **Der Client zählt selbst:** `ClientLevel.tickTime` setzt je Tick die
+    Spielzeit plus 1, in jeder neuen `ClientLevel` ab 0. Ein Wert über 0
+    sagt also nicht, dass er vom Server kommt.
+  - **Die Zeit des Servers** kommt nur mit `ClientboundSetTimePacket`:
+    `ClientPacketListener.handleSetTime` ruft
+    `ClientLevel.setTimeFromServer`.
+  - **Der Server schickt es** beim Betreten, nach dem Respawn und nach
+    jedem Wechsel der Dimension (`PlayerList.sendLevelInfo`, aus
+    `PlayerList.placeNewPlayer`, `PlayerList.respawn` und
+    `ServerPlayer.teleport`) und alle 20 Ticks an alle
+    (`MinecraftServer.forceGameTimeSynchronization`), immer mit der
+    Spielzeit der Oberwelt. Paper 26.3 schickt je Welt deren eigene, am
+    Jar des Servers gelesen.
+  - **Kommt kein Zeitpaket an,** etwa weil ein anderer Mod es verwirft,
+    trägt der Ausweis keine Spielzeit ein, urteilt nicht nach ihr und wird
+    erst beim Verlassen geschrieben. Bis 0.2.77 hielt der Mod die eigene
+    Zählung für die Spielzeit: Mit einem Testwerkzeug, das das Zeitpaket
+    verwarf, „fiel“ sie nach zehn Sekunden auf 200, und die Karte ruhte.
 
 ## Reset
 
@@ -791,7 +812,7 @@ immer.
   Sitzung; der Ausweis merkt sie je Welt.
 - **Wann:** beim Betreten einer Dimension und wenn die Antwort auf `show`
   kommt, denn sie kommt nach dem Betreten; die Spielzeit 10 s nach ihrem
-  ersten Wert (`Ausweise.pruefeZeit`). Je Besuch einmal.
+  ersten Wert vom Server (`Ausweise.pruefeZeit`). Je Besuch einmal.
 - **Nur unter derselben Adresse** (`Reset.pruefe` mit `netz`): UID und
   Spielzeit vergleicht der Mod nur, wenn der Ausweis vor dem Besuch
   dieselbe eingetippte Adresse nennt; sonst trägt er sie nur ein. Derselbe
@@ -817,7 +838,8 @@ immer.
   (`Reset.TEIL`, `Reset.STUNDE`), ruhen die Bäume dieser Welt. Viertel und
   Stunde sind vorläufig. Mit derselben UID ist ein solcher Rückgang kein
   Reset, etwa eine eingespielte Sicherung oder eine Runde, siehe
-  „Runden“.
+  „Runden“. Verglichen wird nur die Spielzeit vom Server, nie die eigene
+  Zählung des Clients, siehe „Ausweis“.
 - **Ruhen:** Der Baum heisst danach `<baum>-bis-<jjjjmmtt>`, höchstens 64
   Zeichen, mit `-2`, `-3` …, wenn ein Ordner oder ein Baum aus dem Angebot
   so heisst (`Reset.ruhename`). Er bekommt die Marke `ruht.txt` und zeigt
