@@ -99,10 +99,8 @@ public final class Ausweise {
             return;
         }
         if (geprueft) {
-            // Nach dem Entscheid ohne UID urteilt sie nicht mehr; der Ausweis merkt sie nur, wenn er noch keine kennt.
-            if (ausweis.welten().get(schluessel).uid() == null) {
-                ausweis = ausweis.uid(schluessel, uid);
-            }
+            // Nach dem Entscheid urteilt sie nicht mehr.
+            ausweis = ausweis.spaeteUid(schluessel, uid);
             return;
         }
         geprueft = true;

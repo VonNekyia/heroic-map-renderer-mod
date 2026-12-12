@@ -43,7 +43,7 @@ abstract class ClientLevelMixin {
     }
 
     /** Erst jetzt ist die Spielzeit die des Servers. Siehe docs/download.md, „Ausweis“. */
-    @Inject(method = "setTimeFromServer", at = @At("HEAD"))
+    @Inject(method = "setTimeFromServer", at = @At("TAIL"))
     private void heroicmap$zeit(long spielzeit, CallbackInfo info) {
         Ausweise.INSTANZ.zeitVomServer((ClientLevel) (Object) this);
     }

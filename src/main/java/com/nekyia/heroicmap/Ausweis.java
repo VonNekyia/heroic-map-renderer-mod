@@ -93,6 +93,15 @@ record Ausweis(String netz, String server, String hash, Map<String, Welt> welten
                         w.rueckfaelle()));
     }
 
+    /**
+     * Die UID, die erst nach dem Entscheid kam: nur, wenn die Welt noch keine hat. Eine andere bleibt stehen, sonst erkennt der
+     * nächste Besuch den sicheren Reset nicht mehr. Siehe docs/download.md, „Reset“.
+     */
+    Ausweis spaeteUid(String schluessel, String uid) {
+        Welt w = welten.get(schluessel);
+        return w == null || w.uid() != null ? this : uid(schluessel, uid);
+    }
+
     private Ausweis mitWelt(String schluessel, Welt w) {
         Map<String, Welt> neu = new TreeMap<>(welten);
         neu.put(schluessel, w);
