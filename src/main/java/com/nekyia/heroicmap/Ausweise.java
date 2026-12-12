@@ -16,18 +16,19 @@ import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
 
 /**
  * Führt den Ausweis der Welt, in der der Spieler ist: beim Betreten einer Dimension Besuch und Weltschlüssel, im Tick die
- * Spielzeit, geschrieben beim ersten Wert und beim Verlassen. Nur in einen Ordner, den es schon gibt; ein Besuch allein legt
- * keinen an. Nur auf dem Render-Thread. Siehe docs/download.md, „Ausweis“.
+ * Spielzeit vom Server, geschrieben beim ersten Wert und beim Verlassen. Nur in einen Ordner, den es schon gibt; ein Besuch
+ * allein legt keinen an. Nur auf dem Render-Thread. Siehe docs/download.md, „Ausweis“.
  */
-final class Ausweise {
+public final class Ausweise {
 
-    static final Ausweise INSTANZ = new Ausweise();
+    public static final Ausweise INSTANZ = new Ausweise();
     private static final Logger LOGGER = LogUtils.getLogger();
 
     private Path ordner;
@@ -35,6 +36,8 @@ final class Ausweise {
     private Ausweis ausweis;
     /** Die letzte Spielzeit vom Server, oder -1. */
     private long alter = -1;
+    /** Die Welt, deren Spielzeit der Server gesetzt hat, oder null; bis dahin zählt der Client sie selbst ab 0. */
+    private ClientLevel zeitVon;
     private boolean geschrieben;
     /** Der Ausweis, wie er vor diesem Besuch war, oder null; daran misst sich ein Reset. */
     private Ausweis vorher;
@@ -260,9 +263,14 @@ final class Ausweise {
         }
     }
 
+    /** Der Server hat die Spielzeit von {@code level} gesetzt. Siehe docs/download.md, „Ausweis“. */
+    public void zeitVomServer(ClientLevel level) {
+        zeitVon = level;
+    }
+
     /** Im Tick: die Spielzeit, sobald der Server sie geschickt hat; beim ersten Wert gleich geschrieben, mit einer Zeile im Log. */
     void tick(Minecraft mc) {
-        if (ausweis == null || mc.level == null || mc.level.getGameTime() <= 0) {
+        if (ausweis == null || mc.level == null || zeitVon != mc.level || mc.level.getGameTime() <= 0) {
             return;
         }
         alter = mc.level.getGameTime();
@@ -270,7 +278,6 @@ final class Ausweise {
             pruefeZeit(mc);
         }
         if (!geschrieben && schreibe()) {
-            // Ob die Spielzeit bei jedem Wechsel kommt und weiterläuft, ist zu prüfen; die Zeile zeigt es im Log.
             LOGGER.info("Heroic Map: Ausweis {}, {}, Spielzeit {}", ordner.getFileName(), schluessel, alter);
         }
     }
@@ -280,6 +287,7 @@ final class Ausweise {
         schreibe();
         ausweis = null;
         ordner = null;
+        zeitVon = null;
     }
 
     /** Schreibt den Ausweis mit der letzten Spielzeit, wenn es den Ordner gibt; wahr, wenn geschrieben. */

@@ -32,6 +32,9 @@
       "com.nekyia.heroicmap.Wache"
     ]
   },
+  "mixins": [
+    "heroicmap-tests.mixins.json"
+  ],
   "depends": {
     "heroicmap": "*"
   }

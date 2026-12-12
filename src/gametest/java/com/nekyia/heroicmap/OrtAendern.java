@@ -32,6 +32,8 @@ public final class OrtAendern implements FabricClientGameTest {
 
     private static final String OBEN = "minecraft:overworld", ADRESSE = "ort-probe.example.net";
     private static final String HASH = "3fa1c2d4e5f60718", NEU = "0123456789abcdef";
+    /** Solange wahr, lässt {@code ZeitpaketMixin} jedes Zeitpaket des Servers fallen. */
+    public static volatile boolean ohneZeitpaket;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -378,9 +380,10 @@ public final class OrtAendern implements FabricClientGameTest {
 
     /**
      * Ein unsicherer Reset im Einzelspieler, ohne UID: Im Nether bekommt der Ausweis für die Oberwelt eine Spielzeit von 10⁸,
-     * dann zurück. Nach dem Warten ohne UID ruht der Download der Oberwelt unter {@code …-bis-<tag>} mit Marke, und die Welt
-     * zeigt ihn nicht mehr. Ein Zeiger unter eine andere Adresse geht mit, denn dort liegt die alte Welt. Siehe docs/download.md,
-     * „Reset“.
+     * dann zurück. Solange kein Zeitpaket vom Server kommt, zählt der Client die Spielzeit selbst ab 0; das ist kein Rückfall,
+     * nichts ruht, und der Ausweis behält seine Spielzeit. Mit dem Zeitpaket und nach dem Warten ohne UID ruht der Download
+     * der Oberwelt unter {@code …-bis-<tag>} mit Marke, und die Welt zeigt ihn nicht mehr. Ein Zeiger unter eine andere
+     * Adresse geht mit, denn dort liegt die alte Welt. Siehe docs/download.md, „Reset“.
      */
     private static void ruhen(ClientGameTestContext context, TestSingleplayerContext spiel, Path hier) throws IOException {
         Path dort = hier.getParent().getParent().resolve("zweit.example.net").resolve(hier.getFileName().toString());
@@ -394,10 +397,22 @@ public final class OrtAendern implements FabricClientGameTest {
         spiel.getServer().runCommand("execute in minecraft:the_nether run tp @a 0 100 0");
         context.waitFor(mc -> mc.level != null && mc.level.dimension().identifier().toString().equals("minecraft:the_nether"), 600);
         context.runOnClient(mc -> Ausweise.INSTANZ.fuerTest(a -> a.alter("minecraft:overworld", 100_000_000L)));
-        spiel.getServer().runCommand("execute in minecraft:overworld run tp @a " + stelle);
-        context.waitFor(mc -> mc.level != null && mc.level.dimension().identifier().toString().equals("minecraft:overworld"), 600);
-        // Zehn Sekunden Warten auf eine UID, dazu Luft für den Worker.
-        context.waitTicks(300);
+        ohneZeitpaket = true;
+        try {
+            spiel.getServer().runCommand("execute in minecraft:overworld run tp @a " + stelle);
+            context.waitFor(mc -> mc.level != null && mc.level.dimension().identifier().toString().equals("minecraft:overworld"), 600);
+            // Länger als die zehn Sekunden: Die eigene Zählung des Clients, hier bis 300, ist nicht die Spielzeit des Servers.
+            context.waitTicks(300);
+            long alter = context.computeOnClient(mc -> Ausweise.INSTANZ.jetzt().welten().get("minecraft:overworld").alterZuletzt());
+            if (!Files.exists(hier.resolve("probe-hier")) || alter != 100_000_000L) {
+                throw new AssertionError("Ohne Zeitpaket vom Server: Download da " + Files.exists(hier.resolve("probe-hier"))
+                        + ", Spielzeit im Ausweis " + alter + " statt 100000000");
+            }
+        } finally {
+            ohneZeitpaket = false;
+        }
+        // Das nächste Zeitpaket kommt binnen 20 Ticks; dann zehn Sekunden Warten auf eine UID, dazu Luft für den Worker.
+        context.waitTicks(320);
         String ruht = "probe-hier-bis-" + java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE);
         if (Files.exists(hier.resolve("probe-hier")) || !Files.exists(hier.resolve(ruht).resolve(Reset.RUHT))) {
             throw new AssertionError("Nach dem Reset ruht der Download nicht unter " + ruht);
