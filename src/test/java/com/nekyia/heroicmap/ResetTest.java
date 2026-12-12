@@ -192,4 +192,21 @@ class ResetTest {
         // Jede neue Generation zählt einen Rückfall.
         assertEquals(1, Ausweis.neu("1111111111111111").besucht(OBEN, T, ZoneOffset.UTC).neueGeneration(OBEN, 7, null).welten().get(OBEN).rueckfaelle());
     }
+
+    /**
+     * Der Entscheid nach der Spielzeit fällt nie vor 200 Ticks. Hat der Server den Kanal des Plugins, wartet er auf die Antwort
+     * auf show, höchstens bis 1200 Ticks; ohne Kanal bleibt es bei 200.
+     */
+    @Test
+    void zeitFaelligWartetAufDieAntwort() {
+        assertFalse(Reset.zeitFaellig(199, false, false));
+        assertTrue(Reset.zeitFaellig(200, false, false));
+        assertTrue(Reset.zeitFaellig(200, false, true));
+        assertFalse(Reset.zeitFaellig(199, true, true));
+        assertTrue(Reset.zeitFaellig(200, true, true));
+        assertFalse(Reset.zeitFaellig(200, true, false));
+        assertTrue(Reset.zeitFaellig(250, true, true));
+        assertFalse(Reset.zeitFaellig(1199, true, false));
+        assertTrue(Reset.zeitFaellig(1200, true, false));
+    }
 }

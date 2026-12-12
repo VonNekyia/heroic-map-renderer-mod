@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -93,6 +94,7 @@ public final class OrtAendern implements FabricClientGameTest {
             pfade(context, build.resolve("probe"));
             ausweis(context, spiel, hier);
             ruhen(context, spiel, hier);
+            spaeteUid(context, spiel, hier);
 
             // Nur diese Karte, von main nach build: Dort liegt probe schon, „Umziehen“ grau; nach build2 nicht. Esc bricht ab.
             liste(context);
@@ -449,6 +451,50 @@ public final class OrtAendern implements FabricClientGameTest {
             throw new AssertionError("Nach Reset und Runde " + rueckfaelle + " Rückfälle statt 2");
         }
         Laden.loesche(hier.resolve("probe-runde"));
+    }
+
+    /**
+     * Die Antwort auf show kommt spät: Hört der Server den Kanal des Plugins, wartet der Entscheid nach der Spielzeit auf sie.
+     * Im Nether bekommt der Ausweis für die Oberwelt eine UID und eine Spielzeit von 10⁸, dann zurück. Nach 250 Ticks, mehr als
+     * die 200 ohne Plugin, ist nichts entschieden: Der Download steht, der Ausweis zählt keinen Rückfall mehr. Dann nennt die
+     * Antwort eine andere UID; das ist ein sicherer Reset, der Download ist gelöscht und ruht nicht. Siehe docs/download.md,
+     * „Reset“.
+     */
+    private static void spaeteUid(ClientGameTestContext context, TestSingleplayerContext spiel, Path hier) throws IOException {
+        Path baum = hier.resolve("probe-uid");
+        download(baum);
+        Path ruht = hier.resolve("probe-uid-bis-" + java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE));
+        // Der Server hört den Kanal wie mit Plugin, antwortet aber nicht.
+        spiel.getServer().runOnServer(server -> ServerPlayNetworking.registerReceiver(
+                server.getPlayerList().getPlayers().getFirst().connection, Kanal.TYPE, (nachricht, kontext) -> { }));
+        try {
+            context.waitFor(mc -> Kanal.offen(), 200);
+            String stelle = context.computeOnClient(mc -> mc.player.getX() + " " + mc.player.getY() + " " + mc.player.getZ());
+            spiel.getServer().runCommand("execute in minecraft:the_nether run tp @a 0 100 0");
+            context.waitFor(mc -> mc.level != null && mc.level.dimension().identifier().toString().equals("minecraft:the_nether"), 600);
+            int vorher = context.computeOnClient(mc -> Ausweise.INSTANZ.jetzt().welten().get(OBEN).rueckfaelle());
+            context.runOnClient(mc -> Ausweise.INSTANZ.fuerTest(
+                    a -> a.uid(OBEN, "11111111-1111-4111-8111-111111111111").alter(OBEN, 100_000_000L)));
+            spiel.getServer().runCommand("execute in minecraft:overworld run tp @a " + stelle);
+            context.waitFor(mc -> mc.level != null && mc.level.dimension().identifier().toString().equals(OBEN), 600);
+            context.waitTicks(250);
+            int rueckfaelle = context.computeOnClient(mc -> Ausweise.INSTANZ.jetzt().welten().get(OBEN).rueckfaelle());
+            if (!Files.exists(baum) || Files.exists(ruht) || rueckfaelle != vorher) {
+                throw new AssertionError("Vor der Antwort auf show schon entschieden: Download da " + Files.exists(baum) + ", ruht "
+                        + Files.exists(ruht) + ", Rückfälle " + rueckfaelle + " statt " + vorher);
+            }
+            context.runOnClient(mc -> Downloads.INSTANZ.empfange("{\"v\":1,\"typ\":\"show\",\"erlaubt\":true,\"web\":false,"
+                    + "\"welten\":{\"minecraft:overworld\":{\"uid\":\"22222222-2222-4222-8222-222222222222\"}}}"));
+            // Luft für den Worker, der löscht.
+            context.waitTicks(100);
+            if (Files.exists(baum) || Files.exists(ruht)) {
+                throw new AssertionError("Nach der späten Antwort mit anderer UID: Download da " + Files.exists(baum) + ", ruht "
+                        + Files.exists(ruht) + "; er soll gelöscht sein");
+            }
+        } finally {
+            spiel.getServer().runOnServer(server -> ServerPlayNetworking.unregisterReceiver(
+                    server.getPlayerList().getPlayers().getFirst().connection, Kanal.TYPE.id()));
+        }
     }
 
     /** Wie viele gelbe Pixel, wie die Marke „doppelt“, das Bildschirmfoto im Kasten {x0, y0, x1, y1} in Einheiten hat. */

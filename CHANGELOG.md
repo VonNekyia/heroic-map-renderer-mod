@@ -7,6 +7,7 @@ The release notes on GitHub and Modrinth come from here
 ## 0.2.78
 
 - **A map is no longer set aside as “probably reset” by mistake.** If something on your client blocked the server's time updates, the mod took the client's own tick count for the server's game time, saw it “fall”, let the map rest and downloaded it again. Now it only compares the game time the server really sent.
+- **A reset world is recognised for sure even when the server answers late.** On a slow join, the server's answer that names the world could arrive after the mod had already decided; a reset it could have been sure about then only counted as “probably reset”, and the old map rested instead of being removed. On a server with the plugin, the mod now waits for that answer, for up to a minute.
 
 ## 0.2.77
 

@@ -124,6 +124,7 @@ final class Downloads {
                 // docs/selbst.md, „Wahl“.
                 boolean gewechselt = karte(json);
                 uids = uidsAus(json);
+                showKam = true;
                 Ausweise.INSTANZ.uidsGekommen(Minecraft.getInstance());
                 if (uebergang() || !gewechselt && mitNamen) {
                     Minimap.INSTANZ.leeren();
@@ -155,6 +156,7 @@ final class Downloads {
     void neueSitzung() {
         sitzung++;
         uids = Map.of();
+        showKam = false;
         angebot = null;
         neuGefragt = false;
         bestaetigt.clear();
@@ -335,6 +337,13 @@ final class Downloads {
 
     static Map<String, String> uids() {
         return uids;
+    }
+
+    /** Kam in dieser Sitzung eine Antwort auf show? Dann steht fest, welche UIDs der Server nennt, auch wenn es keine sind. */
+    private static volatile boolean showKam;
+
+    static boolean showKam() {
+        return showKam;
     }
 
     /**

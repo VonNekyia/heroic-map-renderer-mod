@@ -56,6 +56,19 @@ class AusweisTest {
         assertEquals("build", a.server());
     }
 
+    /** Die UID nach dem Entscheid: eingetragen, wenn die Welt keine hat; eine andere überschreibt die alte nicht. */
+    @Test
+    void spaeteUidNurOhneAlte() {
+        String uid = "0d9c1a2b-3c4d-4e5f-8a9b-0c1d2e3f4a5b", andere = "1e0d2b3c-4d5e-4f6a-9bac-1d2e3f4a5b6c";
+        Ausweis ohne = Ausweis.neu(HASH).besucht(OBEN, Instant.parse("2026-10-24T10:00:00Z"), ZONE).alter(OBEN, 500);
+        Ausweis mit = ohne.spaeteUid(OBEN, uid);
+        assertEquals(ohne.uid(OBEN, uid), mit, "keine UID: eingetragen, sonst nichts geändert");
+        assertEquals(uid, mit.welten().get(OBEN).uid());
+        assertEquals(mit, mit.spaeteUid(OBEN, uid), "dieselbe: unverändert");
+        assertEquals(uid, mit.spaeteUid(OBEN, andere).welten().get(OBEN).uid(), "eine andere: die alte bleibt");
+        assertSame(ohne, ohne.spaeteUid(NETHER, uid), "ohne Besuch nichts");
+    }
+
     @Test
     void schreibenUndLesen(@TempDir Path w) throws IOException {
         Instant t = Instant.parse("2026-10-24T10:00:00Z");
